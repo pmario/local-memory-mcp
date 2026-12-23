@@ -239,6 +239,34 @@ describe('re-check state and reads through the tree (local-memory-mcp-w8u)', () 
 	});
 });
 
+describe('a full tree into a new store (lmp-0k8.81)', () => {
+	it('brings every learning back, with its counters as numbers', async () => {
+		const source = join(tmp, 'counters.sqlite');
+		cpSync(store, source);
+		process.env.MEMORY_DB_PATH = source;
+		const client = await import('../../src/db/client.ts');
+		client.getDb().prepare('UPDATE learnings SET read_count = 3 WHERE id = ?').run(L_USED);
+		client.closeDb();
+		delete process.env.MEMORY_DB_PATH;
+
+		const full = join(tmp, 'counters-tree');
+		expect(run(EXPORT, ['-e', full, '--db', source]).status).toBe(0);
+		const envelopePath = join(tmp, 'counters.json');
+		expect(run(IMPORT, [full, '--envelope-only', envelopePath]).status).toBe(0);
+		const { learnings } = JSON.parse(readFileSync(envelopePath, 'utf8'));
+		// The server's memory_import skips a learning whose counter is a text.
+		expect(learnings.map(({ id, usageCount, readCount }) => [id, usageCount, readCount]).sort()).toEqual([[L_USED, 5, 3], [L_TO_ARCHIVE, 0, 0], [L_ARCHIVED, 0, 0]]);
+
+		const target = join(tmp, 'counters-new.sqlite');
+		expect(run(IMPORT, [full, '--db', target, '--apply']).status).toBe(0);
+		process.env.MEMORY_DB_PATH = target;
+		const rows = client.getDb().prepare('SELECT id, usage_count, read_count FROM learnings ORDER BY id').all();
+		client.closeDb();
+		delete process.env.MEMORY_DB_PATH;
+		expect(rows.map((row) => [row.id, row.usage_count, row.read_count])).toEqual([[L_USED, 5, 3], [L_TO_ARCHIVE, 0, 0], [L_ARCHIVED, 0, 0]]);
+	});
+});
+
 describe('learning history through the tree (local-memory-mcp-mnb)', () => {
 	it('carries the version made on one machine to the other, without a second one recorded there', async () => {
 		// Machine A rewrites L_USED, which records the old text as a version.

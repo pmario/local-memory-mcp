@@ -208,7 +208,7 @@ if (fromEnvelope) {
 
 // ── markdown tree → envelope ─────────────────────────
 
-const NUM_FIELDS = new Set(['usageCount', 'confidence', 'verified', 'archived', 'importance']);
+const NUM_FIELDS = new Set(['usageCount', 'readCount', 'confidence', 'verified', 'archived', 'importance']);
 
 // Inverse of export-md.mjs's frontmatter contract: values starting with " or
 // [ are JSON; NUM_FIELDS are numbers; everything else is a raw string. The
